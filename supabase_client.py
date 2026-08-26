@@ -72,12 +72,13 @@ CREATE POLICY "Users can manage their own goals"
 """
 
 import os
+from dotenv import load_dotenv
 from supabase import create_client, Client
 
-# Replace with your actual Supabase project URL and anon public key from Project Settings > API before running.
-SUPABASE_URL = "https://qjfdcvxvrgpvpjsyaeaj.supabase.co"
+load_dotenv()
 
-SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFqZmRjdnh2cmdwdnBqc3lhZWFqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc1NTkyNjAsImV4cCI6MjEwMzEzNTI2MH0.hRlnVTOzVBHnhxkhrsg1sG6od428QXD-rFZdTjOgnTY"
+SUPABASE_URL = os.getenv("SUPABASE_URL")
+SUPABASE_KEY = os.getenv("SUPABASE_KEY")
 
 _supabase_client = None
 
@@ -94,6 +95,7 @@ def is_configured() -> bool:
 
 def get_supabase() -> Client:
     """Initialize and return the Supabase client singleton."""
+    print("SUPABASE CONFIG: env-loaded-v1")
     global _supabase_client
     if _supabase_client is not None:
         return _supabase_client
