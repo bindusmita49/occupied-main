@@ -6,9 +6,19 @@ import csv
 from datetime import datetime, date, timedelta
 import calendar
 import os
+import sys
 from pathlib import Path
 import time
 from PIL import Image, ImageTk
+
+# Helper for PyInstaller / Dev resource resolution
+def resource_path(relative_path: str) -> str:
+    """Get absolute path to resource, works for dev and for PyInstaller."""
+    try:
+        base_path = sys._MEIPASS
+    except Exception:
+        base_path = os.path.abspath(os.path.dirname(__file__))
+    return os.path.join(base_path, relative_path)
 
 # Import Supabase Client & Config Helpers
 import supabase_client
@@ -19,10 +29,11 @@ from supabase_client import get_supabase, is_configured
 # Cloud Multi-User Frosted Tkinter + Supabase Desktop Application
 # ============================================================
 
-ICON_IMAGE = str(Path(__file__).with_name("icon.ico"))
-ICON_ICO = ICON_IMAGE
-ICE_GIF = str(Path(__file__).with_name("ice_melting.gif"))
-PLANE_GIF = str(Path(__file__).with_name("flying_airplane.gif"))
+LOGO_IMAGE = resource_path("occupied-logo.png")
+ICON_IMAGE = LOGO_IMAGE
+ICON_ICO = resource_path("icon.ico")
+ICE_GIF = resource_path("ice_melting.gif")
+PLANE_GIF = resource_path("flying_airplane.gif")
 SESSION_FILE = Path(os.getenv("APPDATA", Path.home())) / "Occupied" / "remembered_session.json"
 
 # ---------------- THEME & COLOR SYSTEM ----------------
@@ -135,16 +146,34 @@ class LifeAuditApp:
         # Show animated splash screen on startup
         self.show_splash_screen()
 
+    def get_logo_image(self, size=(48, 43)):
+        """Load and cache resized logo PhotoImage preserving aspect ratio."""
+        if not hasattr(self, "_logo_cache"):
+            self._logo_cache = {}
+        if size in self._logo_cache:
+            return self._logo_cache[size]
+        logo_path = resource_path("occupied-logo.png")
+        if os.path.exists(logo_path):
+            try:
+                with Image.open(logo_path) as img:
+                    photo = ImageTk.PhotoImage(img.resize(size, Image.Resampling.LANCZOS))
+                    self._logo_cache[size] = photo
+                    return photo
+            except Exception:
+                return None
+        return None
+
     def load_icon_image(self):
         """Load app icon image for UI rendering."""
-        if Path(ICON_IMAGE).exists():
+        logo_path = resource_path("occupied-logo.png")
+        if os.path.exists(logo_path):
             try:
-                with Image.open(ICON_IMAGE) as image:
+                with Image.open(logo_path) as image:
                     self.icon_image_large = ImageTk.PhotoImage(
-                        image.copy().resize((64, 64), Image.Resampling.LANCZOS)
+                        image.copy().resize((96, 86), Image.Resampling.LANCZOS)
                     )
                     self.icon_image_small = ImageTk.PhotoImage(
-                        image.copy().resize((32, 32), Image.Resampling.LANCZOS)
+                        image.copy().resize((48, 43), Image.Resampling.LANCZOS)
                     )
             except Exception:
                 self.icon_image_large = None
@@ -718,8 +747,13 @@ class LifeAuditApp:
         )
         card.place(x=0, y=0, relwidth=1, relheight=1)
 
-        # App Icon
-        if getattr(self, "icon_image_large", None):
+        # App Logo
+        logo_img = self.get_logo_image((96, 86))
+        if logo_img:
+            splash_logo = tk.Label(card, image=logo_img, bg=COLORS["card"])
+            splash_logo.image = logo_img
+            splash_logo.pack(pady=(8, 8))
+        elif getattr(self, "icon_image_large", None):
             tk.Label(card, image=self.icon_image_large, bg=COLORS["card"]).pack(pady=(8, 8))
         else:
             tk.Label(card, text="⭐", bg=COLORS["card"], fg="#E9A600", font=("Segoe UI Emoji", 44)).pack(pady=(8, 4))
@@ -876,7 +910,13 @@ class LifeAuditApp:
         header = tk.Frame(card, bg=COLORS["card"])
         header.pack(fill="x", pady=(0, 14))
 
-        if getattr(self, "icon_image_small", None):
+        # App Logo
+        logo_img = self.get_logo_image((48, 43))
+        if logo_img:
+            auth_logo = tk.Label(header, image=logo_img, bg=COLORS["card"])
+            auth_logo.image = logo_img
+            auth_logo.pack(pady=(0, 4))
+        elif getattr(self, "icon_image_small", None):
             tk.Label(header, image=self.icon_image_small, bg=COLORS["card"]).pack()
         else:
             tk.Label(header, text="⭐", bg=COLORS["card"], fg="#E9A600", font=("Segoe UI Emoji", 26)).pack()
@@ -1164,13 +1204,20 @@ class LifeAuditApp:
         menu_header = tk.Frame(self.menu_frame, bg="#C5B2DB")
         menu_header.pack(fill="x", pady=(0, 16))
 
-        tk.Label(
-            menu_header,
-            text="⭐",
-            bg="#C5B2DB",
-            fg="#E9A600",
-            font=("Segoe UI Emoji", 32)
-        ).pack()
+        # App Logo
+        menu_logo_img = self.get_logo_image((48, 43))
+        if menu_logo_img:
+            menu_logo = tk.Label(menu_header, image=menu_logo_img, bg="#C5B2DB")
+            menu_logo.image = menu_logo_img
+            menu_logo.pack(pady=(0, 4))
+        else:
+            tk.Label(
+                menu_header,
+                text="⭐",
+                bg="#C5B2DB",
+                fg="#E9A600",
+                font=("Segoe UI Emoji", 32)
+            ).pack()
 
         tk.Label(
             menu_header,
@@ -1277,20 +1324,36 @@ class LifeAuditApp:
         )
         header.pack(fill="x", pady=(0, 14))
 
-        self.menu_toggle_button = tk.Button(
-            header,
-            text="⭐",
-            bg=COLORS["white"],
-            fg=COLORS["text"],
-            bd=1,
-            relief="solid",
-            activebackground=COLORS["white_soft"],
-            cursor="hand2",
-            font=("Segoe UI", 9, "bold"),
-            padx=10,
-            pady=4,
-            command=self.toggle_menu
-        )
+        toggle_logo_img = self.get_logo_image((36, 32))
+        if toggle_logo_img:
+            self.menu_toggle_button = tk.Button(
+                header,
+                image=toggle_logo_img,
+                bg=COLORS["white"],
+                activebackground=COLORS["white_soft"],
+                bd=1,
+                relief="solid",
+                cursor="hand2",
+                padx=6,
+                pady=2,
+                command=self.toggle_menu
+            )
+            self.menu_toggle_button.image = toggle_logo_img
+        else:
+            self.menu_toggle_button = tk.Button(
+                header,
+                text="⭐",
+                bg=COLORS["white"],
+                fg=COLORS["text"],
+                bd=1,
+                relief="solid",
+                activebackground=COLORS["white_soft"],
+                cursor="hand2",
+                font=("Segoe UI", 9, "bold"),
+                padx=10,
+                pady=4,
+                command=self.toggle_menu
+            )
         self.menu_toggle_button.config(highlightbackground=COLORS["card_border"], highlightthickness=1)
         self.menu_toggle_button.pack(side="left")
 
